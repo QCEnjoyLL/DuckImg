@@ -816,15 +816,19 @@ body.dark-mode .theme-toggle {
   text-underline-offset: 2px;
 }
 
+.footer p {
+  margin: 0;
+}
+
 .footer a::after {
   display: none;
 }
 
 .footer-stats {
-  margin: 6px 0 0;
-  font-size: 0.76rem;
+  margin: 0;
+  font-size: inherit;
   color: var(--text-lighter);
-  line-height: 1.5;
+  line-height: inherit;
 }
 
 .footer-stat-num {
