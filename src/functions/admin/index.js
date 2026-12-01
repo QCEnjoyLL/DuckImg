@@ -11,7 +11,7 @@ import { purgeImageEdgeCache } from '../file/[id]';
 import { setUserBanned } from '../utils/bans';
 import { createPreviewTicket } from '../utils/auth';
 import {
-  kvGet, kvPut, dbDeleteImage, dbGetImage, dbRecentImages, dbGetUserById,
+  kvGet, kvPut, dbDeleteImage, dbGetImage, dbRecentImages, dbGetUserById, dbGetPublicStats,
 } from '../utils/db';
 import { runDbBackup, buildBackupSql, getBackupHistory } from '../utils/backup';
 
@@ -481,8 +481,12 @@ export async function getAnnouncement(c) {
 
 export async function getSiteConfig(c) {
   try {
-    const settings = await getSettings(c.env);
-    return c.json({ site: settings.site });
+    const [settings, stats] = await Promise.all([
+      getSettings(c.env),
+      dbGetPublicStats(c.env).catch(() => null),
+    ]);
+    c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    return c.json({ site: settings.site, ...(stats ? { stats } : {}) });
   } catch (error) {
     console.error('获取站点配置错误:', error);
     return c.json({ site: {} });

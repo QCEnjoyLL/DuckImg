@@ -5,6 +5,7 @@ import { moderateImage } from "./utils/nsfw";
 import { checkRateLimit } from "./utils/ratelimit";
 import { warmImageEdgeCache } from "./file/[id]";
 import {
+  dbAdjustPublicStat,
   dbDeleteImage,
   dbReleaseUploadSlot,
   dbReserveUploadSlot,
@@ -274,6 +275,7 @@ export async function upload(c) {
 
       // 异步预热当前边缘节点的 Cache API，使传完立刻预览/访问零回源 Telegram
       if (listed) {
+        await dbAdjustPublicStat(env, 'images', 1);
         warmImageEdgeCache(c, fileKey, reqOrigin, uploadFile);
       }
 

@@ -11,7 +11,7 @@
 原图直存 · Studio Gallery 界面 · 中英双语 · 零构建部署
 
 <p>
-  <a href="https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.7"><img src="https://img.shields.io/badge/release-v2.5.7-18181b?style=flat-square" alt="v2.5.7"></a>
+  <a href="https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.8"><img src="https://img.shields.io/badge/release-v2.5.8-18181b?style=flat-square" alt="v2.5.8"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/QCEnjoyLL/DuckImg/ci.yml?branch=main&style=flat-square&label=CI&color=3f3f46" alt="CI"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/stargazers"><img src="https://img.shields.io/github/stars/QCEnjoyLL/DuckImg?style=flat-square&color=52525b" alt="Stars"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/network/members"><img src="https://img.shields.io/github/forks/QCEnjoyLL/DuckImg?style=flat-square&color=52525b" alt="Forks"></a>
@@ -248,6 +248,12 @@ curl "http://localhost:8787/__scheduled?cron=37+19+*+*+*"
 
 ## 更新日志
 
+### [v2.5.8](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.8)（2026-12）
+
+- **全站页脚实时统计（零额外 Workers 请求 & 零全表扫描）**：
+  - 在 `kv_store` 中通过原子增量维护 `stats:users` / `stats:images`（注册/删号、上传/认领/删图时实时更新，每日定时任务自动校准），读取恒为 2 行且带 30 秒内存缓存
+  - 复用现有 `/api/site` 接口捎带返回 `stats`，页脚下方以极简单行展示「已服务 X 位用户 · 托管 Y 张图片」（支持中英切换与上传成功后即时刷新）
+
 ### [v2.5.7](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.7)（2026-11）
 
 - **上传与访问全链路提速**：
@@ -396,7 +402,7 @@ curl "http://localhost:8787/__scheduled?cron=37+19+*+*+*"
 
 <div align="center">
 
-[Issues](https://github.com/QCEnjoyLL/DuckImg/issues) · [Releases](https://github.com/QCEnjoyLL/DuckImg/releases) · [v2.5.7](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.7)
+[Issues](https://github.com/QCEnjoyLL/DuckImg/issues) · [Releases](https://github.com/QCEnjoyLL/DuckImg/releases) · [v2.5.8](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.8)
 
 © 2024–2026 鸭鸭图床 · DuckImg
 

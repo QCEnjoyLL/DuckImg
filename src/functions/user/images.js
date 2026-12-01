@@ -5,7 +5,7 @@ import { deleteTelegramMessage } from '../upload';
 import { purgeImageEdgeCache } from '../file/[id]';
 import {
   dbGetImage, dbUpsertImage, dbDeleteImage, dbUserImagesPage,
-  dbBatchImagesByIds, dbDeleteImagesByIds, dbUpdateImageTags,
+  dbBatchImagesByIds, dbDeleteImagesByIds, dbUpdateImageTags, dbAdjustPublicStat,
 } from '../utils/db';
 
 // 每次批量 ≤40：Telegram 删消息按张算子请求（Workers 配额 50/请求），D1 绑定参数也有 100 上限
@@ -280,6 +280,7 @@ export async function claimUserImage(c) {
 
     try {
       await dbUpsertImage(c.env, listItem);
+      await dbAdjustPublicStat(c.env, 'images', 1);
     } catch (e) {
       return c.json({ error: '写入图库失败', detail: e && e.message }, 503);
     }

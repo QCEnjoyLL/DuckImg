@@ -19,7 +19,7 @@ import {
   checkRateLimit, accountKey, clientKey,
   validateUsername, validatePassword, validateEmail, validateHttpUrl,
 } from '../utils/ratelimit';
-import { kvGet, kvPut, kvDelete, dbGetUploadCount, dbUserImageTotals } from '../utils/db';
+import { kvGet, kvPut, kvDelete, dbGetUploadCount, dbUserImageTotals, dbAdjustPublicStat } from '../utils/db';
 import { checkEmailDeliverable } from '../utils/emailcheck';
 
 function loginShouldWrite(rawUser) {
@@ -124,6 +124,7 @@ export async function register(c) {
         createdAt: Date.now(), updatedAt: Date.now(),
       };
       await saveUser(c.env, user);
+      await dbAdjustPublicStat(c.env, 'users', 1);
       const token = await generateToken({ id: userId, username, role: 'admin', tv: 0 }, c.env);
       return c.json({ message: '注册成功', user: publicUser(normalizeUser(user, c.env)), token });
     }
@@ -138,6 +139,7 @@ export async function register(c) {
         createdAt: Date.now(), updatedAt: Date.now(),
       };
       await saveUser(c.env, user);
+      await dbAdjustPublicStat(c.env, 'users', 1);
       const token = await generateToken({ id: userId, username, role: 'user', tv: 0 }, c.env);
       return c.json({ message: '注册成功', user: publicUser(normalizeUser(user, c.env)), token });
     }

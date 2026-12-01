@@ -820,6 +820,18 @@ body.dark-mode .theme-toggle {
   display: none;
 }
 
+.footer-stats {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-lighter);
+  line-height: 1.5;
+}
+
+.footer-stat-num {
+  color: var(--text-light);
+  font-weight: 500;
+}
+
 /* ---- Kill legacy splash loader & scroll noise ---- */
 .page-loader,
 .scroll-progress-container,

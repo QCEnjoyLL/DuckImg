@@ -5,7 +5,7 @@ import { generateToken, verifyCodeMatches } from '../utils/auth';
 import { normalizeUser, getUserByName, getUserByEmail, saveUser, publicUser, isAdmin } from '../utils/users';
 import { issueEmailCode } from './auth';
 import { checkRateLimit, accountKey, clientKey } from '../utils/ratelimit';
-import { kvGet, kvDelete } from '../utils/db';
+import { kvGet, kvDelete, dbAdjustPublicStat } from '../utils/db';
 
 export async function sendCode(c) {
   try {
@@ -148,6 +148,7 @@ export async function verifyCode(c) {
       updatedAt: Date.now(),
     };
     await saveUser(c.env, user);
+    await dbAdjustPublicStat(c.env, 'users', 1);
     await kvDelete(c.env, `pendingreg:${email}`);
 
     const role = isAdmin(pending.username, c.env) ? 'admin' : 'user';

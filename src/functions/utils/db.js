@@ -160,11 +160,17 @@ export async function dbSaveUser(env, user) {
 export async function dbDeleteUser(env, user) {
   if (!user) return;
   if (user.id) {
-    await db(env).prepare('DELETE FROM images WHERE user_id = ?').bind(user.id).run();
+    const imgRes = await db(env).prepare('DELETE FROM images WHERE user_id = ?').bind(user.id).run();
     await db(env).prepare('DELETE FROM upload_counts WHERE user_id = ?').bind(user.id).run();
-    await db(env).prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
+    const userRes = await db(env).prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
+    const removedImages = Number(imgRes && imgRes.meta && imgRes.meta.changes) || 0;
+    const removedUsers = Number(userRes && userRes.meta && userRes.meta.changes) || 0;
+    if (removedImages > 0) await dbAdjustPublicStat(env, 'images', -removedImages);
+    if (removedUsers > 0) await dbAdjustPublicStat(env, 'users', -removedUsers);
   } else if (user.username) {
-    await db(env).prepare('DELETE FROM users WHERE username = ?').bind(user.username).run();
+    const userRes = await db(env).prepare('DELETE FROM users WHERE username = ?').bind(user.username).run();
+    const removedUsers = Number(userRes && userRes.meta && userRes.meta.changes) || 0;
+    if (removedUsers > 0) await dbAdjustPublicStat(env, 'users', -removedUsers);
   }
 }
 
@@ -352,7 +358,9 @@ export async function dbUpsertImage(env, img) {
 
 export async function dbDeleteImage(env, id) {
   if (!id) return;
-  await db(env).prepare('DELETE FROM images WHERE id = ?').bind(id).run();
+  const res = await db(env).prepare('DELETE FROM images WHERE id = ?').bind(id).run();
+  const removed = Number(res && res.meta && res.meta.changes) || 0;
+  if (removed > 0) await dbAdjustPublicStat(env, 'images', -removed);
 }
 
 // —— 批量操作（调用方需保证 ids ≤ 40，受 D1 每语句 100 绑定参数限制）——
@@ -370,10 +378,12 @@ export async function dbBatchImagesByIds(env, userId, ids) {
 export async function dbDeleteImagesByIds(env, userId, ids) {
   if (!ids || !ids.length) return;
   const ph = ids.map(() => '?').join(',');
-  await db(env)
+  const res = await db(env)
     .prepare(`DELETE FROM images WHERE user_id = ? AND id IN (${ph})`)
     .bind(userId, ...ids)
     .run();
+  const removed = Number(res && res.meta && res.meta.changes) || 0;
+  if (removed > 0) await dbAdjustPublicStat(env, 'images', -removed);
 }
 
 /** entries: [{ id, tags: string[] }]，一次 batch 往返 */
@@ -572,6 +582,66 @@ export async function dbAdminStats(env) {
     verifiedUsers: Number(verifiedUsers),
     totalImages: Number(totalImages),
   };
+}
+
+// —— 公开页脚统计计数（增量维护，读取恒为 2 行，避免每次 COUNT(*) 全表扫描消耗 D1 读额度）——
+
+const PUBLIC_STATS_USERS_KEY = 'stats:users';
+const PUBLIC_STATS_IMAGES_KEY = 'stats:images';
+const PUBLIC_STATS_MEM_TTL_MS = 30 * 1000;
+let _publicStatsMem = null; // { users, images, exp }
+
+/** 从真实表全量校准并写入 kv_store（首次懒初始化 & 每日定时任务调用） */
+export async function dbSyncPublicStats(env) {
+  const [userRow, imageRow] = await Promise.all([
+    db(env).prepare('SELECT COUNT(*) AS c FROM users').first(),
+    db(env).prepare('SELECT COUNT(*) AS c FROM images').first(),
+  ]);
+  const users = Math.max(0, Number(userRow && userRow.c) || 0);
+  const images = Math.max(0, Number(imageRow && imageRow.c) || 0);
+  await db(env).batch([
+    db(env)
+      .prepare('INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, NULL) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = NULL')
+      .bind(PUBLIC_STATS_USERS_KEY, String(users)),
+    db(env)
+      .prepare('INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, NULL) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = NULL')
+      .bind(PUBLIC_STATS_IMAGES_KEY, String(images)),
+  ]);
+  _publicStatsMem = { users, images, exp: Date.now() + PUBLIC_STATS_MEM_TTL_MS };
+  return { users, images };
+}
+
+/** 读取公开统计：优先 30s 内存缓存 → kv_store 2 行点查 → 首次缺失时懒初始化 */
+export async function dbGetPublicStats(env) {
+  const now = Date.now();
+  if (_publicStatsMem && _publicStatsMem.exp > now) {
+    return { users: _publicStatsMem.users, images: _publicStatsMem.images };
+  }
+  const res = await db(env)
+    .prepare('SELECT key, value FROM kv_store WHERE key IN (?, ?)')
+    .bind(PUBLIC_STATS_USERS_KEY, PUBLIC_STATS_IMAGES_KEY)
+    .all();
+  const map = new Map((res.results || []).map((r) => [r.key, Number(r.value)]));
+  const users = map.get(PUBLIC_STATS_USERS_KEY);
+  const images = map.get(PUBLIC_STATS_IMAGES_KEY);
+  if (Number.isFinite(users) && users >= 0 && Number.isFinite(images) && images >= 0) {
+    _publicStatsMem = { users, images, exp: now + PUBLIC_STATS_MEM_TTL_MS };
+    return { users, images };
+  }
+  return dbSyncPublicStats(env);
+}
+
+/** 原子增减公开统计（仅在计数行已初始化时生效，避免并发覆盖；失败不影响主流程） */
+export async function dbAdjustPublicStat(env, kind, delta) {
+  if (!delta || !Number.isFinite(delta)) return;
+  const key = kind === 'users' ? PUBLIC_STATS_USERS_KEY : PUBLIC_STATS_IMAGES_KEY;
+  try {
+    await db(env)
+      .prepare('UPDATE kv_store SET value = CAST(MAX(0, CAST(value AS INTEGER) + ?) AS TEXT) WHERE key = ?')
+      .bind(Math.trunc(delta), key)
+      .run();
+    _publicStatsMem = null;
+  } catch { /* 统计更新失败不阻断核心写操作 */ }
 }
 
 export async function dbListUserSummaries(env, isAdminFn) {

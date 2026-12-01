@@ -13,6 +13,7 @@ import {
   adminRunBackup, adminBackupHistory, adminBackupDownload, adminBackupExport
 } from './functions/admin/index';
 import { maybeRunScheduledBackup } from './functions/utils/backup';
+import { dbSyncPublicStats } from './functions/utils/db';
 import { createImageShortLinks } from './functions/user/shortlinks';
 
 const app = new Hono();
@@ -208,6 +209,10 @@ async function scheduled(event, env, _ctx) {
     const cutoff = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     await env.DB.prepare('DELETE FROM upload_counts WHERE day < ?').bind(cutoff).run();
   } catch (e) { logScheduledCleanupFailure('upload_counts', e); }
+  // 每日校准一次公开页脚统计计数，防止长期增量漂移
+  try {
+    await dbSyncPublicStats(env);
+  } catch (e) { logScheduledCleanupFailure('public_stats_sync', e); }
 }
 
 export default { fetch: app.fetch, scheduled };

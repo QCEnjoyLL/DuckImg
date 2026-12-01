@@ -507,6 +507,11 @@ function initUpload() {
                 : (Array.isArray(data?.results) ? data.results : (data?.error ? [data] : []));
             showModerationNotice(moderationResults);
 
+            const addedCount = moderationResults.filter((r) => r && r.src && r.listed !== false).length;
+            if (addedCount > 0 && window.DuckSiteStats && typeof window.DuckSiteStats.bumpImages === 'function') {
+                window.DuckSiteStats.bumpImages(addedCount);
+            }
+
             // 无论成功失败都刷新配额（计数可能已变化）
             refreshQuota();
         };
