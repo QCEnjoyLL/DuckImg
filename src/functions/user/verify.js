@@ -4,7 +4,8 @@
 import { generateToken, verifyCodeMatches } from '../utils/auth';
 import { normalizeUser, getUserByName, getUserByEmail, saveUser, publicUser, isAdmin } from '../utils/users';
 import { issueEmailCode } from './auth';
-import { checkRateLimit, accountKey, clientKey } from '../utils/ratelimit';
+import { checkRateLimit, accountKey, clientKey, validateEmail } from '../utils/ratelimit';
+import { checkEmailDeliverable } from '../utils/emailcheck';
 import { kvGet, kvDelete, dbAdjustPublicStat } from '../utils/db';
 
 export async function sendCode(c) {
@@ -39,12 +40,39 @@ export async function sendCode(c) {
       }
     }
 
-    let targetEmail = email;
+    let targetEmail = email ? String(email).trim().toLowerCase() : '';
+    let targetUser = null;
     if (!targetEmail && username) {
-      const user = await getUserByName(c.env, username);
-      if (user) targetEmail = user.email;
+      targetUser = await getUserByName(c.env, username);
+      if (targetUser) targetEmail = String(targetUser.email || '').trim().toLowerCase();
     }
     if (!targetEmail) return c.json({ error: '请提供邮箱或用户名' }, 400);
+
+    const emailCheck = validateEmail(targetEmail);
+    if (!emailCheck.ok) return c.json({ error: emailCheck.error }, 400);
+    targetEmail = emailCheck.value;
+
+    const deliver = await checkEmailDeliverable(c.env, targetEmail);
+    if (!deliver.ok) return c.json({ error: deliver.error }, 400);
+
+    // 只允许给「待验证的注册请求」或「未验证的正常账号」发码，避免公开接口被滥用来向任意邮箱发信
+    if (!targetUser) {
+      targetUser = await getUserByEmail(c.env, targetEmail);
+    }
+    if (targetUser) {
+      if (targetUser.status === 'banned') {
+        return c.json({ error: '该账户已被封禁，请联系管理员' }, 403);
+      }
+      if (targetUser.emailVerified) {
+        return c.json({ error: '该邮箱已完成验证，请直接登录' }, 400);
+      }
+    } else {
+      const pending = await kvGet(c.env, `pendingreg:${targetEmail}`, { type: 'json' });
+      if (!pending || (pending.expiresAt && Date.now() > pending.expiresAt)) {
+        if (pending) await kvDelete(c.env, `pendingreg:${targetEmail}`).catch(() => {});
+        return c.json({ error: '没有待验证的注册请求，请重新提交注册' }, 400);
+      }
+    }
 
     const issued = await issueEmailCode(c.env, targetEmail);
     if (!issued.ok) {
@@ -87,14 +115,28 @@ export async function verifyCode(c) {
       }
     }
 
+    const normalizedEmail = email ? String(email).trim().toLowerCase() : '';
+    const trimmedUsername = username ? String(username).trim() : '';
+
+    // 优先按邮箱定位已注册用户，避免待注册用户碰巧与已有账号重名时误串到他人账号
     let existingUser = null;
-    if (username) existingUser = await getUserByName(c.env, username);
-    if (!existingUser) {
-      const byEmail = email || (username && username.includes('@') ? username : null);
-      if (byEmail) existingUser = await getUserByEmail(c.env, byEmail);
+    if (normalizedEmail) {
+      existingUser = await getUserByEmail(c.env, normalizedEmail);
+    } else if (trimmedUsername) {
+      existingUser = await getUserByName(c.env, trimmedUsername);
+      if (!existingUser && trimmedUsername.includes('@')) {
+        existingUser = await getUserByEmail(c.env, trimmedUsername.toLowerCase());
+      }
     }
 
     if (existingUser) {
+      if (existingUser.status === 'banned') {
+        return c.json({ error: '该账户已被封禁，请联系管理员' }, 403);
+      }
+      if (existingUser.emailVerified) {
+        return c.json({ error: '该邮箱已完成验证，请直接登录' }, 400);
+      }
+
       const ok = await verifyCodeMatches(c.env, existingUser.email, code);
       if (!ok) return c.json({ error: '验证码错误或已过期' }, 400);
 
@@ -113,24 +155,24 @@ export async function verifyCode(c) {
       return c.json({ message: '邮箱验证成功', user: publicUser(fresh), token });
     }
 
-    if (!email) return c.json({ error: '缺少邮箱信息，请重新注册' }, 400);
+    if (!normalizedEmail) return c.json({ error: '缺少邮箱信息，请重新注册' }, 400);
 
-    const pending = await kvGet(c.env, `pendingreg:${email}`, { type: 'json' });
+    const pending = await kvGet(c.env, `pendingreg:${normalizedEmail}`, { type: 'json' });
     if (!pending) return c.json({ error: '注册请求已过期，请重新注册' }, 400);
     if (pending.expiresAt && Date.now() > pending.expiresAt) {
-      await kvDelete(c.env, `pendingreg:${email}`);
+      await kvDelete(c.env, `pendingreg:${normalizedEmail}`);
       return c.json({ error: '注册请求已过期，请重新注册' }, 400);
     }
 
-    const ok = await verifyCodeMatches(c.env, email, code);
+    const ok = await verifyCodeMatches(c.env, normalizedEmail, code);
     if (!ok) return c.json({ error: '验证码错误或已过期' }, 400);
 
     if (await getUserByName(c.env, pending.username)) {
-      await kvDelete(c.env, `pendingreg:${email}`);
+      await kvDelete(c.env, `pendingreg:${normalizedEmail}`);
       return c.json({ error: '用户名已存在' }, 409);
     }
-    if (await getUserByEmail(c.env, email)) {
-      await kvDelete(c.env, `pendingreg:${email}`);
+    if (await getUserByEmail(c.env, normalizedEmail)) {
+      await kvDelete(c.env, `pendingreg:${normalizedEmail}`);
       return c.json({ error: '邮箱已被注册' }, 409);
     }
 
@@ -138,7 +180,7 @@ export async function verifyCode(c) {
     const user = {
       id: userId,
       username: pending.username,
-      email,
+      email: normalizedEmail,
       password: pending.password,
       status: 'active',
       emailVerified: true,
@@ -149,7 +191,7 @@ export async function verifyCode(c) {
     };
     await saveUser(c.env, user);
     await dbAdjustPublicStat(c.env, 'users', 1);
-    await kvDelete(c.env, `pendingreg:${email}`);
+    await kvDelete(c.env, `pendingreg:${normalizedEmail}`);
 
     const role = isAdmin(pending.username, c.env) ? 'admin' : 'user';
     const token = await generateToken({ id: userId, username: pending.username, role, tv: 0 }, c.env);

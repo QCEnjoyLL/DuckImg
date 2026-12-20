@@ -11,7 +11,7 @@
 原图直存 · Studio Gallery 界面 · 中英双语 · 零构建部署
 
 <p>
-  <a href="https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.9"><img src="https://img.shields.io/badge/release-v2.5.9-18181b?style=flat-square" alt="v2.5.9"></a>
+  <a href="https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.10"><img src="https://img.shields.io/badge/release-v2.5.10-18181b?style=flat-square" alt="v2.5.10"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/QCEnjoyLL/DuckImg/ci.yml?branch=main&style=flat-square&label=CI&color=3f3f46" alt="CI"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/stargazers"><img src="https://img.shields.io/github/stars/QCEnjoyLL/DuckImg?style=flat-square&color=52525b" alt="Stars"></a>
   <a href="https://github.com/QCEnjoyLL/DuckImg/network/members"><img src="https://img.shields.io/github/forks/QCEnjoyLL/DuckImg?style=flat-square&color=52525b" alt="Forks"></a>
@@ -248,61 +248,61 @@ curl "http://localhost:8787/__scheduled?cron=37+19+*+*+*"
 
 ## 更新日志
 
-### [v2.5.9](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.9)（2026-12）
+### [v2.5.10](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.10)（2026-12）
 
+- **加固账号注册与邮箱验证链路**：
+  - `/api/auth/send-code` 限制仅对「待验证注册请求（`pendingreg`）」或「未验证正常账号」发码，防止公开接口被滥用来向任意外部邮箱发信
+  - `/api/auth/verify-code` 新增已封禁账号（403）与已验证账号（400）拦截，并对待注册邮箱做大小写/空格归一化，避免绕过密码登录或误报过期
+  - 注册/登录首次发码成功后同步写入 60s 冷却桶，前端验证弹窗打开即进入 60s 重发倒计时，防止误点重发作废首封验证码；发信临时失败（502）时仍可弹出验证窗口直接重试
+  - 验证码与找回密码弹窗统一接入全站明暗主题 Token，注册提交增加按钮禁用态反馈，验证建号后即时刷新页脚用户计数，并补充对应回归测试
+- **安全依赖更新**：升级运行时依赖 `hono` 至 `4.13.23`（修复 `TrieRouter` 安全问题）
+- **文档整理**：更新日志仅保留最新版本展开，其余历史版本统一折叠至 `v2.5.9 – v1.0.0`
+
+<details>
+<summary>查看历史版本（v2.5.9 – v1.0.0）</summary>
+
+#### [v2.5.9](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.9)（2026-12）
 - 统一页脚统计行 `.footer-stats` 的字号、行高与上下间距，与上方页脚文字保持完全一致的行距
 
-### [v2.5.8](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.8)（2026-12）
-
+#### [v2.5.8](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.8)（2026-12）
 - **全站页脚实时统计（零额外 Workers 请求 & 零全表扫描）**：
   - 在 `kv_store` 中通过原子增量维护 `stats:users` / `stats:images`（注册/删号、上传/认领/删图时实时更新，每日定时任务自动校准），读取恒为 2 行且带 30 秒内存缓存
   - 复用现有 `/api/site` 接口捎带返回 `stats`，页脚下方以极简单行展示「已服务 X 位用户 · 托管 Y 张图片」（支持中英切换与上传成功后即时刷新）
 
-### [v2.5.7](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.7)（2026-11）
-
+#### [v2.5.7](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.7)（2026-11）
 - **上传与访问全链路提速**：
   - 上传完成后异步预热当前边缘节点的 Cache API（`warmImageEdgeCache`），传完立刻预览/访问零回源 Telegram
   - 图片访问 `/file/:id` 并行查询元数据、封禁集合与边缘缓存，并将 `getFile` 路径回写 D1 改为后台 `waitUntil` 异步执行，消除串行阻塞
   - 上传接口前置限流/用户/配置查询并行执行，多图上传由逐张串行升级为 3 路受控并发（保持原顺序与原子配额校验）
 - **审核拦截弹窗视觉居中**：桌面端按左侧边栏展开/折叠宽度对齐主内容区，使审核弹窗相对上传框精确水平居中
 
-### [v2.5.6](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.6)（2026-11）
-
+#### [v2.5.6](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.6)（2026-11）
 - 修复管理后台 `admin.js` 中 `syncNsfwMethodHints` 定义在 `initSettingButtons` 局部作用域导致加载配置时报 `syncNsfwMethodHints is not defined` 的问题
 
-### [v2.5.5](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.5)（2026-11）
-
+#### [v2.5.5](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.5)（2026-11）
 - **图片鉴黄支持 Multipart 文件直传与并行审核（`POST_FILE`）**：后台新增 `POST (Multipart 文件直传)` 选项（适配自建 `nsfw-detector` `/api/upload_check`），Worker 将图片直传鉴黄接口并与 Telegram `sendDocument` 并行执行，省去鉴黄服回源拉图链路，同时保持严格同步拦截与回滚；所有鉴黄请求新增 15s 超时保护
 - **修复暗色模式文本选中不可见问题**：将全站 `::selection` 配色由写死的 `var(--primary-light)` + `white` 改为 `var(--primary-color)` + `var(--text-on-primary)`，解决静墨暗色白底白字及其他暗色配色选中文字对比度过低的问题
 
-### [v2.5.4](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.4)（2026-11）
-
+#### [v2.5.4](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.4)（2026-11）
 - 统一顶栏右侧公告、上传、明暗切换开关、登录按钮与用户信息胶囊为 `30px` 一致高度基线与 `1px` 细边框风格，消除视觉高低落差
 
-### [v2.5.3](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.3)（2026-11）
-
+#### [v2.5.3](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.3)（2026-11）
 - 修复「我的图片」从时间线视图切换到列表视图时未重绘扁平卡片导致列表卡片挤进多列网格的排版问题
 - 修复数据统计面板移除假想 1GB「其他文件」扣减算法，改用后端 `/api/images` 返回的全量真实图片格式分布（`types`）与全量 30 天上传趋势（`trend`）
 - 修复移动端顶栏点击 Logo 触发旧版旋转且不恢复、未登录露出半个「鸭」字标题及未登录右侧登录按钮偏大的细节问题
 
-### [v2.5.2](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.2)（2026-11）
-
+#### [v2.5.2](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.2)（2026-11）
 - 修复统计面板「平均大小」卡片及收藏卡片文件大小使用不存在的 `ri-file-size-line` 图标类名导致图标空白的问题，分别替换为 `ri-scales-3-line` 与 `ri-database-2-line`
 
-### [v2.5.1](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.1)（2026-11）
-
+#### [v2.5.1](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.1)（2026-11）
 - 新增 `.github/workflows/deploy.yml`：推送 `v*` 标签或手动触发 `workflow_dispatch` 时先执行 `npm run check`，通过后自动调用 Wrangler 部署至 Cloudflare Workers，并附带版本标签与提交说明
 
-### [v2.5.0](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.0)（2026-11）
-
+#### [v2.5.0](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.0)（2026-11）
 - **Studio Gallery 全站视觉重构**：确立暖石浅色（`#f7f7f6`）与黑曜石深色（`#0c0c0e`）中性画布，新增「静墨 Studio」作为默认主题，并为全部 11 套配色补全高对比度反色 Token（`--text-on-primary`）及悬浮/边框层级
 - **修复暗黑模式变量继承冲突**：将暗黑模式自定义属性收口至根节点，不再被 `body.dark-mode` 遮蔽动态切换的配色变量；同步优化浅/深切换时的过渡抑制
 - **壳层与共享组件统一**：清除遗留 `menu-system.css` / `header-modern.css` 样式冲突与高饱和渐变装饰，重建统一侧边栏、紧凑顶栏、通知 Toast、公告弹窗、分享面板、图片编辑器与批处理模态框
 - **全站页面细节与可访问性打磨**：重构首页点阵托盘上传区、分段式登录卡、画廊网格（修复全部标签胶囊空白文本、支持 `4/3` 画框与 `tabular-nums`）、设置页、管理后台（优化 1440px 桌面表格列宽与审核空状态跨列）、个人资料、帮助文档、收藏夹、标签管理（修复搜索框图标重叠）及屏蔽提示页；统一移动端 `16px` 输入防缩放与无横向溢出布局
 - **文档同步**：按 Studio Gallery 风格重写 `README.md`，本次更新仅涉及静态前端与文档，无需修改后端或迁移数据库
-
-<details>
-<summary>查看历史版本（v2.4.3 – v1.0.0）</summary>
 
 #### [v2.4.3](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.4.3)（2026-10）
 - 管理员上传自动豁免图片鉴黄，不调用外部审核服务；普通用户仍按现有阈值和服务异常策略审核
@@ -406,7 +406,7 @@ curl "http://localhost:8787/__scheduled?cron=37+19+*+*+*"
 
 <div align="center">
 
-[Issues](https://github.com/QCEnjoyLL/DuckImg/issues) · [Releases](https://github.com/QCEnjoyLL/DuckImg/releases) · [v2.5.9](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.9)
+[Issues](https://github.com/QCEnjoyLL/DuckImg/issues) · [Releases](https://github.com/QCEnjoyLL/DuckImg/releases) · [v2.5.10](https://github.com/QCEnjoyLL/DuckImg/releases/tag/v2.5.10)
 
 © 2024–2026 鸭鸭图床 · DuckImg
 

@@ -8,6 +8,9 @@
  */
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { createVerificationCode, hashPassword } from '../src/functions/utils/auth.js';
+import { kvPut } from '../src/functions/utils/db.js';
+import { saveUser } from '../src/functions/utils/users.js';
 
 const jsonHeaders = { 'content-type': 'application/json' };
 
@@ -53,5 +56,74 @@ describe('发码限流分层', () => {
     const secs = Number((String(body.error).match(/(\d+)\s*秒/) || [])[1] || 0);
     expect(secs).toBeGreaterThan(0);
     expect(secs).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('邮箱验证安全与边界', () => {
+  it('拒绝向无待注册记录且不存在的外部邮箱发送验证码', async () => {
+    const email = `stranger-${crypto.randomUUID()}@example.com`;
+    await kvPut(env, 'mxok:example.com', '1', { expirationTtl: 86400 });
+    const res = await post('/api/auth/send-code', { email });
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(String(body.error || '')).toMatch(/没有待验证的注册请求/);
+  });
+
+  it('拒绝已封禁或已验证账号通过 verify-code 换取登录令牌', async () => {
+    const pwd = await hashPassword('test-only-password');
+    const bannedEmail = `banned-${crypto.randomUUID()}@example.com`;
+    await saveUser(env, {
+      id: crypto.randomUUID(),
+      username: `ban_${crypto.randomUUID().slice(0, 8)}`,
+      email: bannedEmail,
+      password: pwd,
+      status: 'banned',
+      emailVerified: false,
+      uploadLimit: null,
+      tokenVersion: 0,
+    });
+    const bannedCode = await createVerificationCode(env, bannedEmail, 'verify');
+    const bannedRes = await post('/api/auth/verify-code', { email: bannedEmail, code: bannedCode });
+    expect(bannedRes.status).toBe(403);
+
+    const verifiedEmail = `verified-${crypto.randomUUID()}@example.com`;
+    await saveUser(env, {
+      id: crypto.randomUUID(),
+      username: `ver_${crypto.randomUUID().slice(0, 8)}`,
+      email: verifiedEmail,
+      password: pwd,
+      status: 'active',
+      emailVerified: true,
+      uploadLimit: null,
+      tokenVersion: 0,
+    });
+    const verifiedCode = await createVerificationCode(env, verifiedEmail, 'verify');
+    const verifiedRes = await post('/api/auth/verify-code', { email: verifiedEmail, code: verifiedCode });
+    expect(verifiedRes.status).toBe(400);
+    expect(String((await verifiedRes.json()).error || '')).toMatch(/已完成验证/);
+  });
+
+  it('verify-code 归一化大小写邮箱并完成待注册建号', async () => {
+    const email = `case-${crypto.randomUUID()}@example.com`;
+    const username = `u_${crypto.randomUUID().slice(0, 8)}`;
+    const pwd = await hashPassword('test-only-password');
+    await kvPut(env, `pendingreg:${email}`, {
+      username,
+      email,
+      password: pwd,
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    }, { expirationTtl: 1800 });
+    const code = await createVerificationCode(env, email, 'verify');
+
+    const res = await post('/api/auth/verify-code', {
+      email: `  ${email.toUpperCase()}  `,
+      username,
+      code,
+    });
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.token).toEqual(expect.any(String));
+    expect(body.user.username).toBe(username);
+    expect(body.user.emailVerified).toBe(true);
   });
 });

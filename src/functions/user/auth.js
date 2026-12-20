@@ -153,6 +153,10 @@ export async function register(c) {
     await kvPut(c.env, `pendingreg:${email}`, pending, { expirationTtl: 1800 });
 
     const issued = await issueEmailCode(c.env, email);
+    if (issued.ok) {
+      // 首次发码成功后同步写入 60s 冷却桶，避免紧接着点「重新发送」作废第一封验证码
+      await checkRateLimit(c.env, `sendcodecool:${accountKey(email)}`, { limit: 1, windowSec: 60, failOpen: true });
+    }
     if (!issued.ok && !issued.devCode) {
       return c.json({
         error: issued.error || '验证码邮件发送失败',
@@ -257,6 +261,9 @@ export async function login(c) {
     const settings = await getSettings(c.env);
     if (settings.requireEmailVerify && !user.emailVerified) {
       const issued = await issueEmailCode(c.env, user.email);
+      if (issued.ok) {
+        await checkRateLimit(c.env, `sendcodecool:${accountKey(user.email)}`, { limit: 1, windowSec: 60, failOpen: true });
+      }
       return c.json({
         error: '请先验证邮箱',
         needVerify: true,

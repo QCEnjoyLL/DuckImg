@@ -227,7 +227,10 @@ function initLoginForm() {
                     if (data.devCode) tips.push(`开发验证码：${data.devCode}`);
                     if (data.error) tips.push(data.error);
                     if (tips.length) showError(loginError, tips.join('；'));
-                    showVerifyModal(data.email, data.username || username, data.devCode);
+                    showVerifyModal(data.email, data.username || username, data.devCode, {
+                        initialCooldown: !data.warning && !data.devCode,
+                        initialNotice: data.warning ? `验证码邮件发送失败：${data.warning}，可点击下方重新发送` : '',
+                    });
                     return;
                 }
 
@@ -271,28 +274,28 @@ function showForgotPasswordModal() {
     if (document.getElementById('forgotOverlay')) return;
     const overlay = document.createElement('div');
     overlay.id = 'forgotOverlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
+    overlay.style.cssText = 'position:fixed;inset:0;background:var(--scrim,rgba(0,0,0,0.55));backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
     overlay.innerHTML = `
-        <div style="position:relative;background:#fff;color:#1f2937;border-radius:14px;max-width:400px;width:100%;padding:26px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
-            <button id="fpClose" title="关闭" style="position:absolute;top:12px;right:14px;background:none;border:none;font-size:1.5rem;line-height:1;color:#9ca3af;cursor:pointer;">&times;</button>
+        <div style="position:relative;background:var(--card-bg,#fff);color:var(--text-color,#1f2937);border:1px solid var(--border-color,rgba(0,0,0,0.1));border-radius:var(--radius-md,14px);max-width:400px;width:100%;padding:26px;box-shadow:var(--shadow-lg,0 20px 50px rgba(0,0,0,0.3));font-family:var(--font-sans,-apple-system,Segoe UI,Roboto,sans-serif);">
+            <button id="fpClose" title="关闭" style="position:absolute;top:12px;right:14px;background:none;border:none;font-size:1.4rem;line-height:1;color:var(--text-light,#9ca3af);cursor:pointer;">&times;</button>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;padding-right:24px;">
-                <i class="ri-lock-unlock-line" style="color:#4361ee;font-size:1.3rem;"></i>
-                <h3 style="margin:0;font-size:1.15rem;color:#4361ee;">找回密码</h3>
+                <i class="ri-lock-unlock-line" style="color:var(--primary-color,#18181b);font-size:1.25rem;"></i>
+                <h3 style="margin:0;font-size:1.1rem;font-weight:600;color:var(--text-color,#1f2937);">找回密码</h3>
             </div>
             <div id="fpMsg" style="font-size:0.85rem;margin-bottom:10px;min-height:18px;"></div>
-            <input id="fpAccount" type="text" placeholder="注册邮箱或用户名" style="width:100%;box-sizing:border-box;padding:0.6rem 0.8rem;margin-bottom:10px;border:1px solid #d1d5db;border-radius:8px;font-size:0.95rem;">
-            <button id="fpSend" style="width:100%;padding:0.7rem;background:linear-gradient(135deg,#4361ee,#3730a3);color:#fff;border:none;border-radius:8px;font-size:0.95rem;font-weight:500;cursor:pointer;">发送重置验证码</button>
+            <input id="fpAccount" type="text" placeholder="注册邮箱或用户名" style="width:100%;box-sizing:border-box;padding:0.625rem 0.8rem;margin-bottom:10px;border:1px solid var(--border-color,#d1d5db);border-radius:var(--radius-sm,8px);background:var(--bg-color,#f7f7f6);color:var(--text-color,#1f2937);font-size:16px;outline:none;">
+            <button id="fpSend" style="width:100%;min-height:42px;padding:0.65rem;background:var(--primary-color,#18181b);color:var(--text-on-primary,#fff);border:none;border-radius:var(--radius-sm,8px);font-size:0.9375rem;font-weight:600;cursor:pointer;">发送重置验证码</button>
             <div id="fpStep2" style="display:none;margin-top:12px;">
-                <input id="fpCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码" style="width:100%;box-sizing:border-box;padding:0.6rem 0.8rem;margin-bottom:10px;border:1px solid #d1d5db;border-radius:8px;font-size:0.95rem;">
-                <input id="fpPwd" type="password" minlength="8" placeholder="新密码（至少 8 位）" style="width:100%;box-sizing:border-box;padding:0.6rem 0.8rem;margin-bottom:10px;border:1px solid #d1d5db;border-radius:8px;font-size:0.95rem;">
-                <input id="fpPwd2" type="password" placeholder="确认新密码" style="width:100%;box-sizing:border-box;padding:0.6rem 0.8rem;margin-bottom:10px;border:1px solid #d1d5db;border-radius:8px;font-size:0.95rem;">
-                <button id="fpReset" style="width:100%;padding:0.7rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:0.95rem;font-weight:500;cursor:pointer;">重置密码</button>
+                <input id="fpCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码" style="width:100%;box-sizing:border-box;padding:0.625rem 0.8rem;margin-bottom:10px;border:1px solid var(--border-color,#d1d5db);border-radius:var(--radius-sm,8px);background:var(--bg-color,#f7f7f6);color:var(--text-color,#1f2937);font-size:16px;outline:none;">
+                <input id="fpPwd" type="password" minlength="8" placeholder="新密码（至少 8 位）" style="width:100%;box-sizing:border-box;padding:0.625rem 0.8rem;margin-bottom:10px;border:1px solid var(--border-color,#d1d5db);border-radius:var(--radius-sm,8px);background:var(--bg-color,#f7f7f6);color:var(--text-color,#1f2937);font-size:16px;outline:none;">
+                <input id="fpPwd2" type="password" placeholder="确认新密码" style="width:100%;box-sizing:border-box;padding:0.625rem 0.8rem;margin-bottom:10px;border:1px solid var(--border-color,#d1d5db);border-radius:var(--radius-sm,8px);background:var(--bg-color,#f7f7f6);color:var(--text-color,#1f2937);font-size:16px;outline:none;">
+                <button id="fpReset" style="width:100%;min-height:42px;padding:0.65rem;background:var(--success-color,#15803d);color:#fff;border:none;border-radius:var(--radius-sm,8px);font-size:0.9375rem;font-weight:600;cursor:pointer;">重置密码</button>
             </div>
         </div>`;
     document.body.appendChild(overlay);
 
     const $ = (id) => document.getElementById(id);
-    const msg = (t, ok) => { const m = $('fpMsg'); m.textContent = t || ''; m.style.color = ok ? '#059669' : '#ef4444'; };
+    const msg = (t, ok) => { const m = $('fpMsg'); m.textContent = t || ''; m.style.color = ok ? 'var(--success-color,#15803d)' : 'var(--error-color,#dc2626)'; };
     const close = () => overlay.remove();
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     $('fpClose').addEventListener('click', close);
@@ -400,6 +403,12 @@ function initRegisterForm() {
             // 防止并发/连点重复提交（一次注册只发一次验证码）
             if (registerForm.dataset.submitting === '1') return;
             registerForm.dataset.submitting = '1';
+            const submitBtn = registerForm.querySelector('button[type="submit"]');
+            const origBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '提交中...';
+            }
 
             try {
                 // 发送注册请求
@@ -413,21 +422,25 @@ function initRegisterForm() {
 
                 const data = await response.json();
 
-                if (!response.ok) {
-                    throw new Error(data.error || '注册失败');
+                // 发信临时失败（502）但后端已保存待注册记录：仍弹出验证窗方便用户直接重试发码，避免重填表消耗注册限流
+                if (!response.ok && !(response.status === 502 && data && data.needVerify)) {
+                    throw new Error((data && data.error) || '注册失败');
                 }
 
                 // 注册需要邮箱验证：弹出验证码界面（此时账号尚未创建，验证通过才算注册成功）
-                if (data.needVerify) {
+                if (data && data.needVerify) {
+                    const sendFailedMsg = !response.ok ? (data.error || '验证码邮件发送失败') : (data.warning || '');
                     if (data.devCode) {
                         showError(loginError, `邮件服务未配置，验证码为：${data.devCode}`);
-                    } else if (data.warning) {
-                        // 验证码邮件没发出去（配额/配置问题），如实提示，弹窗里可等待重试
-                        showError(loginError, `验证码邮件发送失败：${data.warning}`);
+                    } else if (sendFailedMsg) {
+                        showError(loginError, `验证码邮件发送失败：${sendFailedMsg}`);
                     } else {
                         showSuccessMessage('验证码已发送，请查收邮箱完成注册');
                     }
-                    showVerifyModal(data.email, data.username || username, data.devCode);
+                    showVerifyModal(data.email, data.username || username, data.devCode, {
+                        initialCooldown: !sendFailedMsg && !data.devCode,
+                        initialNotice: sendFailedMsg ? `邮件发送失败（${sendFailedMsg}），请点击下方「重新发送」重试` : '',
+                    });
                     return;
                 }
 
@@ -435,13 +448,19 @@ function initRegisterForm() {
                 if (data.token) {
                     localStorage.setItem('token', data.token);
                     localStorage.setItem('user', JSON.stringify(data.user));
+                    if (window.DuckSiteStats && typeof window.DuckSiteStats.bumpUsers === 'function') {
+                        window.DuckSiteStats.bumpUsers(1);
+                    }
                     goTo('/');
                 }
             } catch (error) {
                 showError(loginError, error.message);
             } finally {
-                // 释放提交锁（needVerify 已 return，不会到这；此处覆盖其余路径）
                 registerForm.dataset.submitting = '';
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = origBtnText;
+                }
             }
         });
     }
@@ -635,8 +654,9 @@ function showSuccessMessage(message) {
     }, 3000);
 }
 
-// 显示邮箱验证码弹窗（自包含，不依赖页面已有HTML）
-function showVerifyModal(email, username, devCode) {
+// 显示邮箱验证码弹窗（自包含，自动适配当前明暗与主题配色）
+function showVerifyModal(email, username, devCode, opts = {}) {
+    const { initialCooldown = true, initialNotice = '' } = opts || {};
     // 移除已存在的弹窗
     const existing = document.getElementById('verifyModalOverlay');
     if (existing) existing.remove();
@@ -644,22 +664,23 @@ function showVerifyModal(email, username, devCode) {
     const overlay = document.createElement('div');
     overlay.id = 'verifyModalOverlay';
     overlay.style.cssText = `
-        position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+        position: fixed; inset: 0; background: var(--scrim, rgba(0,0,0,0.55));
+        backdrop-filter: blur(4px);
         display: flex; align-items: center; justify-content: center;
         z-index: 100000; padding: 20px;
     `;
 
     overlay.innerHTML = `
-        <div style="background:#fff;color:#1f2937;border-radius:14px;max-width:380px;width:100%;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,0.3);font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
-            <h3 style="margin:0 0 8px;font-size:1.25rem;color:#4361ee;">邮箱验证</h3>
-            <p style="margin:0 0 16px;font-size:0.9rem;color:#666;">验证码已发送至 <b id="verifyEmailText"></b>，请输入 6 位验证码完成验证。</p>
-            <input id="verifyCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码"
-                style="width:100%;padding:0.75rem 1rem;border:1px solid #d1d5db;border-radius:8px;font-size:1.1rem;letter-spacing:4px;text-align:center;box-sizing:border-box;">
-            <div id="verifyModalError" style="color:#ef4444;font-size:0.85rem;margin-top:8px;min-height:18px;"></div>
-            <button id="verifyConfirmBtn" style="width:100%;margin-top:8px;padding:0.75rem;background:linear-gradient(135deg,#4361ee,#3730a3);color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:500;cursor:pointer;">验证并登录</button>
-            <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:0.85rem;">
-                <button id="verifyResendBtn" style="background:none;border:none;color:#4361ee;cursor:pointer;">重新发送</button>
-                <button id="verifyCancelBtn" style="background:none;border:none;color:#888;cursor:pointer;">取消</button>
+        <div role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle" style="background:var(--card-bg,#fff);color:var(--text-color,#1f2937);border:1px solid var(--border-color,rgba(0,0,0,0.1));border-radius:var(--radius-md,14px);max-width:390px;width:100%;padding:26px;box-shadow:var(--shadow-lg,0 20px 50px rgba(0,0,0,0.3));font-family:var(--font-sans,-apple-system,Segoe UI,Roboto,sans-serif);">
+            <h3 id="verifyModalTitle" style="margin:0 0 8px;font-size:1.15rem;font-weight:600;color:var(--text-color,#1f2937);">邮箱验证</h3>
+            <p style="margin:0 0 16px;font-size:0.875rem;line-height:1.55;color:var(--text-light,#666);">验证码已发送至 <b id="verifyEmailText" style="color:var(--text-color,#1f2937);"></b>，请输入 6 位验证码完成验证。</p>
+            <input id="verifyCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码"
+                style="width:100%;padding:0.75rem 1rem;border:1px solid var(--border-color,#d1d5db);border-radius:var(--radius-sm,8px);background:var(--bg-color,#f7f7f6);color:var(--text-color,#1f2937);font-size:1.1rem;letter-spacing:4px;text-align:center;box-sizing:border-box;outline:none;">
+            <div id="verifyModalError" style="color:var(--error-color,#dc2626);font-size:0.84rem;margin-top:8px;min-height:18px;line-height:1.45;"></div>
+            <button id="verifyConfirmBtn" style="width:100%;min-height:42px;margin-top:8px;padding:0.7rem;background:var(--primary-color,#18181b);color:var(--text-on-primary,#fff);border:none;border-radius:var(--radius-sm,8px);font-size:0.95rem;font-weight:600;cursor:pointer;">验证并登录</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:0.85rem;">
+                <button id="verifyResendBtn" style="background:none;border:none;color:var(--primary-color,#18181b);cursor:pointer;padding:4px 0;">重新发送</button>
+                <button id="verifyCancelBtn" style="background:none;border:none;color:var(--text-light,#888);cursor:pointer;padding:4px 0;">取消</button>
             </div>
         </div>
     `;
@@ -676,12 +697,27 @@ function showVerifyModal(email, username, devCode) {
     if (devCode) codeInput.value = devCode;
     codeInput.focus();
 
-    const showErr = (msg) => { errorEl.textContent = msg || ''; };
+    const showMsg = (msg, ok = false) => {
+        errorEl.textContent = msg || '';
+        errorEl.style.color = ok ? 'var(--success-color, #15803d)' : 'var(--error-color, #dc2626)';
+    };
+    if (initialNotice) showMsg(initialNotice, false);
+
+    let resendTimer = null;
+    const cleanup = () => {
+        if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+        document.removeEventListener('keydown', onKeydown);
+        overlay.remove();
+    };
+    const onKeydown = (e) => {
+        if (e.key === 'Escape') cleanup();
+    };
+    document.addEventListener('keydown', onKeydown);
 
     // 确认验证
     confirmBtn.addEventListener('click', async () => {
         const code = codeInput.value.trim();
-        if (!code) { showErr('请输入验证码'); return; }
+        if (!code) { showMsg('请输入验证码'); return; }
 
         confirmBtn.disabled = true;
         confirmBtn.textContent = '验证中...';
@@ -697,29 +733,40 @@ function showVerifyModal(email, username, devCode) {
             // 验证成功，自动登录
             localStorage.setItem('token', data.token);
             localStorage.setItem('user', JSON.stringify(data.user));
-            overlay.remove();
+            if (window.DuckSiteStats && typeof window.DuckSiteStats.bumpUsers === 'function') {
+                window.DuckSiteStats.bumpUsers(1);
+            }
+            cleanup();
             goTo('/');
         } catch (err) {
-            showErr(err.message);
+            showMsg(err.message);
             confirmBtn.disabled = false;
             confirmBtn.textContent = '验证并登录';
         }
     });
 
-    codeInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') confirmBtn.click();
+    codeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmBtn.click();
+        }
     });
 
     // 重新发送（前端 60s 冷却；服务端另有独立限流）
-    let resendTimer = null;
     const startResendCooldown = () => {
+        if (resendTimer) clearInterval(resendTimer);
         let left = 60;
         resendBtn.disabled = true;
+        resendBtn.style.opacity = '0.55';
+        resendBtn.style.cursor = 'not-allowed';
         const tick = () => {
             resendBtn.textContent = `重新发送(${left}s)`;
             if (left <= 0) {
                 clearInterval(resendTimer);
+                resendTimer = null;
                 resendBtn.disabled = false;
+                resendBtn.style.opacity = '';
+                resendBtn.style.cursor = 'pointer';
                 resendBtn.textContent = '重新发送';
                 return;
             }
@@ -729,9 +776,13 @@ function showVerifyModal(email, username, devCode) {
         resendTimer = setInterval(tick, 1000);
     };
 
+    if (initialCooldown) {
+        startResendCooldown();
+    }
+
     resendBtn.addEventListener('click', async () => {
         resendBtn.disabled = true;
-        showErr('');
+        showMsg('');
         try {
             const res = await fetch('/api/auth/send-code', {
                 method: 'POST',
@@ -742,18 +793,18 @@ function showVerifyModal(email, username, devCode) {
             if (!res.ok && !data.devCode) throw new Error(data.error || '发送失败');
             if (data.devCode) {
                 codeInput.value = data.devCode;
-                showErr(`邮件服务未配置，验证码为：${data.devCode}`);
+                showMsg(`邮件服务未配置，验证码为：${data.devCode}`, true);
             } else {
-                showErr('验证码已重新发送');
+                showMsg('验证码已重新发送，请查收邮箱', true);
             }
             startResendCooldown();
         } catch (err) {
-            showErr(err.message);
+            showMsg(err.message);
             resendBtn.disabled = false;
         }
     });
 
-    cancelBtn.addEventListener('click', () => { if (resendTimer) clearInterval(resendTimer); overlay.remove(); });
+    cancelBtn.addEventListener('click', cleanup);
 }
 
 // 页面加载时初始化
